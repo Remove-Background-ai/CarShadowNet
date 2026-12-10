@@ -11,6 +11,12 @@ car photo ──background removal──► car matte ──ShadowNet──► s
 
 *These are synthetic renders of the 5 validation cars, which were held out from training. They are not real photos. **Before:** the cut-out car on white. **After:** the same cut-out over the predicted shadow.*
 
+**Inference examples on real photos**
+
+![Inference examples on real photos: the original photo, then the cut-out car with its predicted shadow on white](assets/inference_examples.jpg)
+
+*These real images were run through `predict.py`: the rembg.com API removes the background, then ShadowNet v2 predicts the shadow. The blue VW was already a cut-out touching the image edges, so it was run with `--pad 0.2` to give its shadow room. **Before:** the original image. **After:** the output on white.*
+
 | | |
 |---|---|
 | **Task** | car matte → ground shadow matte (image-to-image) |
@@ -290,7 +296,7 @@ Apache License 2.0. See [LICENSE](LICENSE).
 ```bibtex
 @misc{shadownet2026,
   title  = {ShadowNet: car ground shadows from a cut-out matte},
-  author = {TODO},
+  author = {Marwen Trabelsi: marwen.projob@gmail.com},
   year   = {2026},
   note   = {Model weights v2}
 }
