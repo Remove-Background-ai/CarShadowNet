@@ -22,11 +22,11 @@ The training data of both versions is commercial only and is not distributed.
 
 *These are synthetic renders of 5 cars that were held out from training. They are not real photos. **Before:** the cut-out car on white. **After:** the same cut-out over the shadow predicted by ShadowNet v2.*
 
-**Inference examples on real photos**
+**Inference examples on car images**
 
-![Inference examples on real photos: the original photo, then the cut-out car with its predicted shadow on white](assets/inference_examples.jpg)
+![Inference examples on car images: the original image, then the cut-out car with its predicted shadow on white](assets/inference_examples.jpg)
 
-*These real images were run through `predict.py`: the rembg.com API removes the background, then ShadowNet v2 predicts the shadow. The blue VW was already a cut-out touching the image edges, so it was run with `--pad 0.2` to give its shadow room. **Before:** the original image. **After:** the output on white.*
+*These images were run through `predict.py`: the rembg.com API removes the background, then ShadowNet v2 predicts the shadow. The first example is the one-click car sample from the remove-background website's upload section. **Before:** the original image. **After:** the output on white.*
 
 | | v1 (open) | v2 (commercial) |
 |---|---|---|
