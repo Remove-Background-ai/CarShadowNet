@@ -1,0 +1,48 @@
+# ---- Secrets: never commit ----
+*_api_key.txt
+*api_key*
+*.key
+.env
+.env.*
+KNOWN_WEAKNESSES.md
+
+# ---- Training data (keep only the dataset READMEs) ----
+/dataset_512*/*
+!/dataset_512*/README.md
+
+# ---- Test photos and inference outputs ----
+/test_inputs/
+/predictions*/
+
+# ---- Model weights and training runs ----
+/pretrained/
+/runs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.engine
+*.bin
+
+# ---- Logs ----
+train_log*.txt
+*.log
+
+# ---- Other binaries / archives ----
+*.npy
+*.npz
+*.pkl
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.so
+
+# ---- Python / editor clutter ----
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store

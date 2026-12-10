@@ -1,0 +1,48 @@
+# v1 training config (first model): 7 cars, 1.94M-parameter U-Net.
+# ShadowUNet: rembg car matte (input) -> shadow matte (target).
+# See dataset_512_v1/README.md. Relative paths are resolved against this file's folder.
+
+data:
+  root: dataset_512_v1
+  index: pairs.csv
+  val_cars: [car7]          # held-out cars: split by car, never by image. [] = train on all 7 cars
+  target_floor: 0.0         # e.g. 0.05 sets target values below it to 0 (faint tail cropped by the frame, README note 3)
+
+model:
+  in_channels: 1
+  out_channels: 1
+  channels: [16, 32, 64, 128, 256]   # about 1.94M parameters
+  upsample: transpose                # transpose | bilinear
+
+# Copied from the dataset README. Geometric transforms are applied identically to input and target;
+# matte noise is applied to the input only; nothing is applied to validation.
+augmentation:
+  horizontal_flip_probability: 0.5
+  vertical_flip_probability: 0.0
+  scale_range: [0.85, 1.15]
+  translation_range: [-0.05, 0.05]
+  rotation_range: [-2, 2]
+  matte_noise_probability: 0.15
+
+loss:
+  shadow_weight: 4.0        # per-pixel L1 weight = 1 + shadow_weight * target, against collapse to all-zero output
+  inside_car_weight: 1.0    # < 1 down-weights pixels under the car (hidden when compositing); 1 = plain loss
+  gradient_weight: 1.0      # L1 on horizontal/vertical image gradients, for clean soft edges; 0 = off
+
+train:
+  epochs: 300
+  batch_size: 8
+  lr: 1.0e-3
+  min_lr: 1.0e-5
+  weight_decay: 1.0e-4
+  warmup_epochs: 5
+  grad_clip: 1.0            # 0 = off
+  amp: true                 # float16 mixed precision (CUDA only)
+  compile: false            # torch.compile
+  seed: 0
+  val_every: 1              # epochs
+  monitor: mae_outside      # val metric that selects best.pt (lower is better): mae_outside (visible after compositing) | mae | mae_shadow | loss
+  preview_every: 25         # epochs; writes previews/epoch_XXXX.png
+  preview_count: 6
+  out_dir: pretrained/v1    # each run writes to pretrained/v1/<timestamp>_val-<cars>/
+  device: auto              # auto | cuda | cpu
