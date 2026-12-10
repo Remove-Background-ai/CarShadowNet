@@ -1,15 +1,26 @@
-# ShadowNet v2: car ground shadows from a cut-out matte
+# ShadowNet: car ground shadows from a cut-out matte
 
-ShadowNet is a small U-Net (4.37M parameters) that predicts the soft studio ground shadow of a car from the car's cut-out matte. Put the cut-out car over the predicted shadow and it sits on the floor instead of floating.
+ShadowNet is a small U-Net that predicts the soft studio ground shadow of a car from the car's cut-out matte. Put the cut-out car over the predicted shadow and it sits on the floor instead of floating.
 
 ```
 car photo ──background removal──► car matte ──ShadowNet──► shadow matte
                                   cut-out car over the shadow ──► composite
 ```
 
+There are two versions:
+
+- **ShadowNet v1** has open weights (Apache-2.0) and is available for download below.
+- **ShadowNet v2** is commercial only: its weights are not distributed. It is larger, was trained on more cars and is more accurate (see [Evaluation](#evaluation)). The examples on this page are v2 outputs.
+
+The training data of both versions is commercial only and is not distributed.
+
+<p align="center">
+  <a href="https://github.com/Remove-Background-ai/CarShadowNet/raw/main/pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt"><b>Download the ShadowNet v1 weights (shadowNet_v1.pt, 23 MB)</b></a>
+</p>
+
 ![Before and after: cut-out cars without and with the predicted ShadowNet shadow](assets/before_after.jpg)
 
-*These are synthetic renders of the 5 validation cars, which were held out from training. They are not real photos. **Before:** the cut-out car on white. **After:** the same cut-out over the predicted shadow.*
+*These are synthetic renders of 5 cars that were held out from training. They are not real photos. **Before:** the cut-out car on white. **After:** the same cut-out over the shadow predicted by ShadowNet v2.*
 
 **Inference examples on real photos**
 
@@ -17,17 +28,23 @@ car photo ──background removal──► car matte ──ShadowNet──► s
 
 *These real images were run through `predict.py`: the rembg.com API removes the background, then ShadowNet v2 predicts the shadow. The blue VW was already a cut-out touching the image edges, so it was run with `--pad 0.2` to give its shadow room. **Before:** the original image. **After:** the output on white.*
 
+| | v1 (open) | v2 (commercial) |
+|---|---|---|
+| **Availability** | [download](https://github.com/Remove-Background-ai/CarShadowNet/raw/main/pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt), Apache-2.0 | commercial only, not distributed |
+| **Parameters** | 1,942,289 | 4,367,641 |
+| **Channels** | 16-32-64-128-256 | 24-48-96-192-384 |
+| **Training data** | 420 synthetic renders of 7 cars | 2,040 synthetic renders of 34 cars |
+| **MAE outside the car** (5 held-out cars) | 0.0058 | 0.0033 |
+
+Both versions share the same design:
+
 | | |
 |---|---|
 | **Task** | car matte → ground shadow matte (image-to-image) |
-| **Architecture** | U-Net, 5 levels, channels 24-48-96-192-384, BatchNorm, transposed-conv upsampling, sigmoid output |
-| **Parameters** | 4,367,641 (17.5 MB of fp32 weights) |
+| **Architecture** | U-Net, 5 levels, BatchNorm, transposed-conv upsampling, sigmoid output |
 | **Input** | 1 × 512 × 512 float, car matte in [0, 1], framed as described in [Input framing](#input-framing) |
 | **Output** | 1 × 512 × 512 float, shadow opacity in [0, 1] |
-| **Training data** | 2,040 synthetic studio renders of 34 cars |
 | **Framework** | PyTorch (ONNX export included) |
-| **Weights** | `pretrained/shadownet_v2.pt` |
-| **License** | [Apache-2.0](LICENSE) |
 
 ## Contents
 
@@ -50,15 +67,13 @@ car photo ──background removal──► car matte ──ShadowNet──► s
 
 ## Weights
 
-The weights file is not tracked in git. Place it at:
+The v1 weights are in this repository:
 
 ```
-pretrained/shadownet_v2.pt
+pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt
 ```
 
-<!-- TODO: add the download link for shadownet_v2.pt -->
-
-The checkpoint is a `torch.save` dictionary. Inference only needs two of its keys:
+The file is the training checkpoint, a `torch.save` dictionary. Inference only needs two of its keys:
 
 - `model`: the state dict
 - `model_kwargs`: the constructor arguments
@@ -67,8 +82,10 @@ The other keys (`optimizer`, `scheduler`, `scaler`, `epoch`, `metrics`, `config`
 
 ```python
 from model import ShadowUNet
-model = ShadowUNet.from_checkpoint("pretrained/shadownet_v2.pt")  # eval mode, on CPU
+model = ShadowUNet.from_checkpoint("pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt")  # eval mode, on CPU
 ```
+
+The v2 weights are commercial only. For a commercial license, contact [rembg.com](https://www.rembg.com).
 
 ## Installation
 
@@ -98,7 +115,7 @@ from model import ShadowUNet
 from predict import predict_shadow, composite
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-model = ShadowUNet.from_checkpoint("pretrained/shadownet_v2.pt").to(device)
+model = ShadowUNet.from_checkpoint("pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt").to(device)
 
 cut = np.asarray(Image.open("car_cutout.png").convert("RGBA"))
 alpha = cut[..., 3].astype(np.float32) / 255               # car matte in [0, 1]
@@ -114,8 +131,8 @@ Image.fromarray(on_white).save("car_with_shadow_white.png")    # white backgroun
 ### From the command line
 
 ```bash
-python predict.py car_cutout.png --model pretrained/shadownet_v2.pt
-python predict.py photos_folder/ --model pretrained/shadownet_v2.pt --out predictions
+python predict.py car_cutout.png --model pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt
+python predict.py photos_folder/ --model pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt --out predictions
 ```
 
 - **Transparent cut-outs:** the alpha channel is the matte, so no API key is needed.
@@ -180,38 +197,48 @@ On a solid background, use `background · (1 − a) · (1 − s) + rgb · a`. `p
 
 ## Training data
 
-The model was trained on 2,040 synthetic samples, described in full in [`dataset_512/README.md`](dataset_512/README.md). The images themselves are not included in this repository.
+The training data is commercial only and is not included in this repository. Both versions were trained on synthetic studio renders:
 
-- **Cars:** 34 car 3D models. Body types are hatchbacks, sedans, estates, coupés and sports cars, a pickup, a van, a microbus, a minivan, and small and large SUVs.
+| | v1 | v2 |
+|---|---|---|
+| Cars | 7 (car1–car7) | 34 (car1–car34) |
+| Samples | 420 | 2,040 |
+| Description | [`dataset_512_v1/README.md`](dataset_512_v1/README.md) | [`dataset_512/README.md`](dataset_512/README.md) |
+
+- **Cars:** car 3D models. Across v2's 34 cars, the body types are hatchbacks, sedans, estates, coupés and sports cars, a pickup, a van, a microbus, a minivan, and small and large SUVs.
 - **Views:** 12 azimuths (every 30°) × 5 camera elevations (10°, 20°, 30°, 45°, 60°) per car.
 - **Rendering:** Blender Cycles, in one studio. A large overhead soft box casts the only floor shadow.
 - **Normalisation:** every car is scaled to 4.5 m long × 1.6 m tall, and the camera distance depends only on the elevation. Every car therefore lands in the same place in the frame.
-- **Input:** the car matte produced by the rembg.com API from the rendered car on white. These mattes average IoU 0.992 against the exact silhouette, which is the kind of matte the model meets on real photos.
+- **Input:** the car matte produced by the rembg.com API from the rendered car on white. In v2's data these mattes average IoU 0.992 against the exact silhouette, which is the kind of matte the model meets on real photos.
 - **Target:** the 16-bit shadow matte, including the part hidden under the car.
 
 ## Training
 
+You can train on your own data laid out as described in the dataset READMEs:
+
 ```bash
-python train.py --config config_v2.yaml
+python train.py --config config_v1.yaml   # v1 architecture (1.94M parameters)
+python train.py --config config_v2.yaml   # v2 architecture (4.37M parameters)
 ```
 
-Training writes `pretrained/v2/<timestamp>_val-<cars>/` with:
+Training writes `<out_dir>/<timestamp>_val-<cars>/` with:
 - `config.yaml` and `metrics.csv`
 - `last.pt`, and `best.pt` (lowest validation MAE outside the car)
 - `previews/epoch_XXXX.png` (columns: input | target | prediction | error × 5)
 
-The whole dataset is preloaded onto the GPU, and augmentation runs there in batches.
+The whole dataset is preloaded onto the GPU, and augmentation runs there in batches. The two versions differ only in the rows marked v1 / v2:
 
 | Setting | Value |
 |---|---|
-| Split | by car: 29 cars (1,740 samples) for training, 5 held-out cars (300 samples) for validation |
-| Epochs / batch | 250 / 8 |
+| Split (by car) | v1: 6 cars for training, car7 held out. v2: 29 cars (1,740 samples) for training, 5 held-out cars (300 samples) |
+| Epochs | v1: the released weights are from epoch 209 of a 400-epoch schedule. v2: 250, released weights from epoch 152 |
+| Batch | 8 |
 | Optimiser | AdamW, lr 1e-3, weight decay 1e-4, gradient clipping 1.0 |
 | Schedule | 5 warmup epochs, then cosine decay to 1e-5 |
 | Precision | fp16 mixed precision |
 | Loss | L1 weighted by (1 + 4 · target), against collapse to an all-zero output, + L1 on image gradients (weight 1) |
 | Augmentation (train only) | horizontal flip 0.5, scale 0.85–1.15, translation ±5%, rotation ±2°, applied identically to input and target; matte noise on the input only (p = 0.15) |
-| Time | ~19 s per epoch, ~80 min in total on one RTX 3080 Ti |
+| Time per epoch (one RTX 3080 Ti) | v1: ~3 s. v2: ~19 s |
 
 The matte noise imitates background-removal errors on real photos: a light blur, a sub-pixel to 2 px erode or dilate, edge noise, and a few small holes or specks along the edge.
 
@@ -219,29 +246,29 @@ Other options:
 
 ```bash
 python train.py --config config_v2.yaml --val-cars car7 car10   # hold out other cars
-python train.py --config config_v2.yaml --val-cars              # train on all 34 cars
+python train.py --config config_v2.yaml --val-cars              # train on all cars
 python train.py --resume <run>/last.pt --epochs 300             # continue or extend a run
 ```
 
 ## Evaluation
 
-The validation set is 5 held-out cars, one per body type: a pickup, a sedan, an estate, a small 4×4 and a big SUV. That is 300 images with no augmentation. Errors are in opacity units (0 = no shadow, 1 = full shadow), averaged over all pixels of the region. The released checkpoint is epoch 152, selected by MAE outside the car.
+Both versions are scored on the same 5 cars, which neither saw during training: a pickup, a sedan, an estate, a small 4×4 and a big SUV. That is 300 images with no augmentation. Errors are in opacity units (0 = no shadow, 1 = full shadow), averaged over all pixels of the region.
 
-| Metric | Region | v2 |
-|---|---|---|
-| MAE | whole image | 0.0061 |
-| **MAE outside the car** | where the input matte < 0.5, i.e. the shadow you see after compositing | **0.0033** |
-| MAE on shadow pixels | where the target > 0.05 | 0.0321 |
+| Metric | Region | v1 (open) | v2 (commercial) |
+|---|---|---|---|
+| MAE | whole image | 0.0119 | 0.0061 |
+| **MAE outside the car** | where the input matte < 0.5, i.e. the shadow you see after compositing | **0.0058** | **0.0033** |
+| MAE on shadow pixels | where the target > 0.05 | 0.0671 | 0.0321 |
 
 ## Speed
 
 One 512 × 512 frame with batch size 1, model only:
 
-| Device | Time |
-|---|---|
-| RTX 3080 Ti, fp32 | 5.8 ms |
-| RTX 3080 Ti, fp16 autocast | 4.1 ms |
-| CPU (12 threads), fp32 | 200 ms |
+| Device | v1 | v2 |
+|---|---|---|
+| RTX 3080 Ti, fp32 | 4.5 ms | 5.8 ms |
+| RTX 3080 Ti, fp16 autocast | 5.1 ms | 4.1 ms |
+| CPU (12 threads), fp32 | 102 ms | 200 ms |
 
 In a full `predict.py` run, framing, resizing and compositing on the CPU add tens of milliseconds, depending on the photo's size.
 
@@ -253,13 +280,13 @@ In a full `predict.py` run, framing, resizing and compositing on the CPU add ten
 
 - **One lighting style:** the model reproduces a single soft overhead studio light. It cannot match the lighting of a particular scene or cast directional shadows.
 - **Cars only, alone in the matte:** the input should contain only the car. Other objects in the matte are treated as part of the car.
-- **Synthetic training set:** 34 car shapes, all normalised to the same length and height. Vehicles far from those shapes are outside the training distribution.
+- **Synthetic training set:** a limited number of car shapes (7 for v1, 34 for v2), all normalised to the same length and height. Vehicles far from those shapes are outside the training distribution.
 - **Resolution:** shadow detail is limited to the 512 frame (see [Input framing](#input-framing)).
 
 ## ONNX export
 
 ```bash
-python export_onnx.py pretrained/shadownet_v2.pt shadownet.onnx
+python export_onnx.py pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt shadownet_v1.onnx
 ```
 
 The ONNX graph has input `matte` and output `shadow`, both float32 `[batch, 1, 512, 512]`, with a dynamic batch dimension and opset 17. The sigmoid is already applied. The framing described in [Input framing](#input-framing) still has to be done by the caller.
@@ -269,27 +296,28 @@ The ONNX graph has input `matte` and output `shadow`, both float32 `[batch, 1, 5
 ```
 model.py                ShadowUNet and checkpoint loading
 train.py                training (config-driven, GPU-side augmentation)
-config_v2.yaml          v2 configuration (this release)
-config_v1.yaml          v1 configuration (7 cars, 1.94M parameters)
+config_v1.yaml          v1 configuration (1.94M parameters)
+config_v2.yaml          v2 configuration (4.37M parameters)
 predict.py              photo or cut-out → shadow and composites
 export_onnx.py          ONNX export
-dataset_512/README.md   training data description (images not included)
+dataset_512_v1/README.md, dataset_512/README.md
+                        training data descriptions (data not included)
 assets/                 README images
-pretrained/             weights (not in git)
+pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt
+                        v1 weights (open)
 ```
 
 ## Version history
 
-| Version | Data | Parameters | Validation |
-|---|---|---|---|
-| v2 | 34 cars, 2,040 samples | 4.37M | 5 held-out cars, MAE outside the car 0.0033 |
-| v1 | 7 cars, 420 samples (`config_v1.yaml`) | 1.94M | 1 held-out car (car7), MAE outside the car 0.0038 |
-
-v1 and v2 were validated on different held-out sets, so their numbers are not directly comparable.
+| Version | Availability | Data | Parameters | MAE outside the car (5 held-out cars) |
+|---|---|---|---|---|
+| v2 | commercial only | 34 cars, 2,040 samples | 4.37M | 0.0033 |
+| v1 | open weights, Apache-2.0 | 7 cars, 420 samples | 1.94M | 0.0058 |
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+- **Code and ShadowNet v1 weights:** Apache License 2.0, see [LICENSE](LICENSE).
+- **ShadowNet v2 weights and the training data:** commercial only, not distributed in this repository. For a commercial license, contact [rembg.com](https://www.rembg.com).
 
 ## Citation
 
@@ -298,7 +326,7 @@ Apache License 2.0. See [LICENSE](LICENSE).
   title  = {ShadowNet: car ground shadows from a cut-out matte},
   author = {Marwen Trabelsi: marwen.projob@gmail.com},
   year   = {2026},
-  note   = {Model weights v2}
+  note   = {Open weights: ShadowNet v1}
 }
 ```
 
