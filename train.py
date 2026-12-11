@@ -5,10 +5,11 @@ Input  : <car>_az<AAA>_el<EE>_rembg.png  (8-bit car matte)
 Target : <car>_az<AAA>_el<EE>_mask.png   (16-bit shadow matte)
 Details: dataset_512/README.md
 
-The whole dataset (420 pairs, about 440 MB as tensors) is loaded once onto the training device,
-and augmentation runs there in batches, so there is no DataLoader.
+The whole dataset is loaded once onto the training device (about 0.8 MB per pair: the 8-bit matte
+and the exact 16-bit target), and augmentation runs there in batches, so there is no DataLoader.
 
 Usage:
+    python train.py --config config_v3.yaml          # v3: dataset_512 + dataset_512_persp, 4.37M params
     python train.py --config config_v2.yaml          # v2: dataset_512 (34 cars), 4.37M params (default)
     python train.py --config config_v1.yaml          # v1: dataset_512_v1 (7 cars), 1.94M params
     python train.py --config config_v2.yaml --epochs 50 --batch-size 4
@@ -95,14 +96,15 @@ def seed_everything(seed):
 @dataclass
 class Split:
     x: torch.Tensor  # (N, 1, H, W) uint8 car matte
-    y: torch.Tensor  # (N, 1, H, W) float32 shadow matte in [0, 1]
+    y: torch.Tensor  # (N, 1, H, W) int16 shadow matte: the 16-bit PNG value - 32768 (exact, half of float32's memory)
     names: list
 
     def __len__(self):
         return len(self.names)
 
     def batch(self, idx):
-        return self.x[idx].float() / 255.0, self.y[idx]
+        """Float32 input in [0, 1] and float32 target in [0, 1] (the same values as PNG value / 65535)."""
+        return self.x[idx].float() / 255.0, (self.y[idx].int() + 32768).float() / 65535.0
 
 
 def load_pair(root: Path, row):
@@ -113,21 +115,28 @@ def load_pair(root: Path, row):
     if not y_img.mode.startswith("I;16"):
         raise ValueError(f"{row['target_shadow_matte']}: expected 16-bit 'I;16' matte, got mode {y_img.mode}")
     x = np.asarray(x_img, dtype=np.uint8)
-    y = np.asarray(y_img, dtype=np.uint16).astype(np.float32) / 65535.0
+    y = np.asarray(y_img, dtype=np.uint16)
     if x.shape != y.shape:
         raise ValueError(f"{row['input_car_matte']}: input {x.shape} and target {y.shape} differ")
     return x, y
+
+
+def sample_name(r):
+    if r.get("standoff_m"):  # dataset_512_persp view: standoff (dm), camera height (cm), azimuth
+        return (f"{r['car']}_s{round(float(r['standoff_m']) * 10):03d}_h{round(float(r['height_m']) * 100):03d}"
+                f"_az{int(r['azimuth']):03d}")
+    return f"{r['car']}_az{int(r['azimuth']):03d}_el{int(r['elevation']):02d}"
 
 
 def load_split(root: Path, rows, cars, target_floor, device) -> Split:
     rows = [r for r in rows if r["car"] in cars]
     xs, ys = zip(*(load_pair(root, r) for r in rows))
     x = torch.from_numpy(np.stack(xs)).unsqueeze(1)
-    y = torch.from_numpy(np.stack(ys)).unsqueeze(1)
+    y = np.stack(ys)
     if target_floor > 0:
-        y = torch.where(y < target_floor, torch.zeros_like(y), y)
-    names = [f"{r['car']}_az{int(r['azimuth']):03d}_el{int(r['elevation']):02d}" for r in rows]
-    return Split(x.to(device), y.to(device), names)
+        y[y.astype(np.float32) / 65535.0 < target_floor] = 0
+    y = torch.from_numpy((y.astype(np.int32) - 32768).astype(np.int16)).unsqueeze(1)
+    return Split(x.to(device), y.to(device), [sample_name(r) for r in rows])
 
 
 # --------------------------------------------------------------------------- augmentation

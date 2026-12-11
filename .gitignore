@@ -5,6 +5,7 @@
 .env
 .env.*
 KNOWN_WEAKNESSES.md
+PLAN_v3b.md
 
 # ---- Training data (keep only the dataset READMEs) ----
 /dataset_512*/*
