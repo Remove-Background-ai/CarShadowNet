@@ -13,7 +13,7 @@ There are three versions:
 - **ShadowNet v2** is commercial only: its weights are not distributed. It is larger, was trained on more cars and is more accurate (see [Evaluation](#evaluation)).
 - **ShadowNet v3** is commercial only: its weights are not distributed. It has the same architecture as v2 and was trained on 3× more views, including close-up camera views. It is about 2× more accurate than v2 on close-up shots.
 
-The first two images on this page show v2 outputs, and the comparison below them shows v2 and v3. The training data of all versions is commercial only and is not distributed.
+The first image on this page shows v2 outputs, and the comparison below it shows v2 and v3. The training data of all versions is commercial only and is not distributed.
 
 <p align="center">
   <a href="https://github.com/Remove-Background-ai/CarShadowNet/raw/main/pretrained/v1/20261210-161421_val-car7/shadowNet_v1.pt"><b>Download the ShadowNet v1 weights (shadowNet_v1.pt, 23 MB)</b></a>
@@ -23,19 +23,15 @@ The first two images on this page show v2 outputs, and the comparison below them
 
 *These are synthetic renders of 5 cars that were held out from training. They are not real photos. **Before:** the cut-out car on white. **After:** the same cut-out over the shadow predicted by ShadowNet v2.*
 
-**Inference examples on car images**
-
-![Inference examples on car images: the original image, then the cut-out car with its predicted shadow on white](assets/inference_examples.jpg)
-
-*These images were run through `predict.py`: the rembg.com API removes the background, then ShadowNet v2 predicts the shadow. The first example is the one-click car sample from the remove-background website's upload section. **Before:** the original image. **After:** the output on white.*
-
 **v2 and v3 compared on car images**
 
-![v2 and v3 compared on five car images, with and without the inference fix](assets/v2_v3_compare_1.jpg)
+![Five car images: the cut-out car without a shadow, then v2 and v3, with and without the inference fix](assets/v2_v3_compare_1.jpg)
 
-![v2 and v3 compared on five more car images, with and without the inference fix](assets/v2_v3_compare_2.jpg)
+![Five more car images: the cut-out car without a shadow, then v2 and v3, with and without the inference fix](assets/v2_v3_compare_2.jpg)
 
-*The same 10 images, each shown as v2 | v2 + fix | v3 | v3 + fix. The last four images were padded by 20 %, as with `predict.py --pad 0.2`, so their shadows have room.*
+*10 car images, each shown as no shadow | v2 | v2 + fix | v3 | v3 + fix, on white. **No shadow** is the cut-out car alone. The background was removed with the rembg.com API, as in `predict.py`. The first image of the second grid is the one-click car sample from the remove-background website's upload section. The last four images were padded by 20 %, as with `predict.py --pad 0.2`, so their shadows have room.*
+
+What the comparison shows:
 
 - **v3** keeps the shadow on the ground, with darker contact under the wheels.
 - **v2** draws a grey haze around tall vehicles (the van and the G-Class), which v3 does not.
