@@ -11,8 +11,10 @@ There are four versions:
 
 - **ShadowNet v1** has open weights (Apache-2.0) and is available for download below.
 - **ShadowNet v2**: its weights are not distributed. It is larger, was trained on more data and is more accurate (see [Evaluation](#evaluation)).
-- **ShadowNet v3** will be released soon. It has the same architecture as v2 and was trained on 3× more views, including close-up camera views. It is about 2× more accurate than v2 on close-up shots.
+- **ShadowNet v3** will be released soon, and it already runs in the rembg.com API (see below). It has the same architecture as v2 and was trained on 3× more views, including close-up camera views. It is about 2× more accurate than v2 on close-up shots.
 - **ShadowNet v3b** will also be released soon. It is v3 retrained with two changes: every input matte comes from the rembg.com API, as on real photos, and the decoder upsamples bilinearly. It does not show the rectangular patches that v3 can draw in its faint outer shadow.
+
+**Live in the rembg.com API:** ShadowNet v3, with the inference fix described below, runs in the [rembg.com API](https://www.rembg.com). Send a car photo and you get back the cut-out car with a soft studio floor shadow. Car photos get the shadow automatically; send `type=car` to force it, or `type=product` to keep the plain cut-out. Read more in the blog post [AI Car Shadow Generation: Realistic Ground Shadows in One API Call](https://www.rembg.com/en/blog/ai-car-shadow-generation-api).
 
 The first image on this page shows v2 outputs, and the comparison below it shows v3 and v3b. The training data is not distributed.
 
@@ -36,7 +38,7 @@ What the comparison shows:
 
 - **v3's faint outer shadow** can show rectangular patches. They are most visible on the first two cars and on the van.
 - **v3b** does not show these patches. Faint streaks can remain at the edge of its shadow.
-- **The fix** is an inference-time step, not yet part of `predict.py`. It averages the model's output on the matte and on its mirror image, then blurs the shadow horizontally. It smooths most of the patches and streaks.
+- **The fix** is an inference-time step, not yet part of `predict.py`. The rembg.com API applies it. It averages the model's output on the matte and on its mirror image, then blurs the shadow horizontally. It smooths most of the patches and streaks.
 - **v3b + fix** gives the cleanest shadows. v3 and v3b cast shadows of the same size and darkness.
 
 | | v1 (open) | v2 | v3 (coming soon) |
